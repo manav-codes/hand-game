@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Hand Gesture Games 🎮</title>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --card: #1a1a28;
+    --border: #2a2a45;
+    --accent1: #00f5ff;
+    --accent2: #ff006e;
+    --accent3: #7c3aed;
+    --accent4: #ffd600;
+    --text: #e8e8ff;
+    --text-muted: #7070a0;
+    --glow1: 0 0 20px rgba(0,245,255,0.4);
+    --glow2: 0 0 20px rgba(255,0,110,0.4);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 20px; }
+
+  /* HEADER */
+  header {
+    text-align: center;
+    padding: 40px 20px 30px;
+    position: relative;
+  }
+  header h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.8rem, 5vw, 3.5rem);
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--accent1), var(--accent3), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: 2px;
+    text-shadow: none;
+    filter: drop-shadow(0 0 30px rgba(0,245,255,0.3));
+  }
+  header p {
+    color: var(--text-muted);
+    font-size: 1.1rem;
+    margin-top: 8px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  /* GAME TABS */
+  .tabs {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin: 30px 0 24px;
+  }
+  .tab-btn {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 12px 28px;
+    border: 2px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    cursor: pointer;
+    border-radius: 8px;
+    letter-spacing: 1px;
+    transition: all 0.3s;
+    text-transform: uppercase;
+  }
+  .tab-btn:hover { border-color: var(--accent1); color: var(--accent1); }
+  .tab-btn.active {
+    border-color: var(--accent1);
+    background: rgba(0,245,255,0.08);
+    color: var(--accent1);
+    box-shadow: var(--glow1);
+  }
+  .tab-btn.cricket.active {
+    border-color: var(--accent2);
+    background: rgba(255,0,110,0.08);
+    color: var(--accent2);
+    box-shadow: var(--glow2);
+  }
+
+  /* GAME PANELS */
+  .game-panel { display: none; }
+  .game-panel.active { display: block; animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform: translateY(0); } }
+
+  /* MODEL URL INPUT */
+  .model-setup {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+  .model-setup h3 {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+  .url-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .url-input {
+    flex: 1;
+    min-width: 200px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.95rem;
+  }
+  .url-input:focus { outline: none; border-color: var(--accent1); }
+  .btn-load {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: all 0.3s;
+  }
+  .btn-load.rps { background: var(--accent1); color: #000; }
+  .btn-load.rps:hover { box-shadow: var(--glow1); transform: translateY(-1px); }
+  .btn-load.cricket { background: var(--accent2); color: #fff; }
+  .btn-load.cricket:hover { box-shadow: var(--glow2); transform: translateY(-1px); }
+
+  /* GAME LAYOUT */
+  .game-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media(max-width: 700px) { .game-layout { grid-template-columns: 1fr; } }
+
+  /* CAMERA BOX */
+  .camera-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    position: relative;
+  }
+  .camera-box h3 {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    letter-spacing: 2px;
+    padding: 14px 18px 10px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+  #rps-canvas, #cricket-canvas {
+    width: 100%;
+    display: block;
+    border-radius: 0 0 8px 8px;
+    background: #000;
+  }
+  .gesture-label {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Orbitron', monospace;
+    font-size: 1rem;
+    font-weight: 700;
+    padding: 6px 18px;
+    border-radius: 30px;
+    background: rgba(0,0,0,0.7);
+    letter-spacing: 2px;
+    white-space: nowrap;
+  }
+  .gesture-label.rps { color: var(--accent1); border: 1px solid var(--accent1); }
+  .gesture-label.cricket { color: var(--accent2); border: 1px solid var(--accent2); }
+
+  /* RIGHT PANEL */
+  .right-panel { display: flex; flex-direction: column; gap: 16px; }
+
+  /* SCORE / STATUS CARD */
+  .score-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  .score-card h3 {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    letter-spacing: 2px;
+    margin-bottom: 16px;
+    text-transform: uppercase;
+  }
+
+  /* RPS SCORES */
+  .rps-scores {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .score-item {
+    text-align: center;
+    padding: 12px 8px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .score-item .label { font-size: 0.75rem; color: var(--text-muted); letter-spacing: 1px; }
+  .score-item .value {
+    font-family: 'Orbitron', monospace;
+    font-size: 2rem;
+    font-weight: 900;
+    line-height: 1.2;
+  }
+  .score-item.win .value { color: var(--accent1); }
+  .score-item.lose .value { color: var(--accent2); }
+  .score-item.draw .value { color: var(--accent4); }
+
+  /* BATTLE DISPLAY */
+  .battle {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 16px;
+    background: var(--surface);
+    border-radius: 12px;
+    margin-bottom: 12px;
+  }
+  .battle-side { text-align: center; }
+  .battle-side .emoji { font-size: 3rem; }
+  .battle-side .name { font-size: 0.8rem; color: var(--text-muted); letter-spacing: 1px; margin-top: 4px; }
+  .battle-vs {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.2rem;
+    font-weight: 900;
+    color: var(--border);
+  }
+  .result-text {
+    text-align: center;
+    font-family: 'Orbitron', monospace;
+    font-size: 1.1rem;
+    font-weight: 700;
+    padding: 10px;
+    border-radius: 8px;
+    letter-spacing: 2px;
+  }
+  .result-text.win { color: var(--accent1); background: rgba(0,245,255,0.08); }
+  .result-text.lose { color: var(--accent2); background: rgba(255,0,110,0.08); }
+  .result-text.draw { color: var(--accent4); background: rgba(255,214,0,0.08); }
+  .result-text.waiting { color: var(--text-muted); background: var(--surface); }
+
+  /* CRICKET SCOREBOARD */
+  .cricket-scores {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .cricket-score-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+  }
+  .cricket-score-item .label { font-size: 0.75rem; color: var(--text-muted); letter-spacing: 1px; }
+  .cricket-score-item .value {
+    font-family: 'Orbitron', monospace;
+    font-size: 2.2rem;
+    font-weight: 900;
+    color: var(--accent2);
+    line-height: 1.2;
+  }
+  .cricket-score-item.wickets .value { color: var(--accent2); }
+  .cricket-score-item.runs .value { color: var(--accent1); }
+
+  .cricket-status {
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+    margin-bottom: 10px;
+  }
+  .cricket-status .gesture-shown { font-size: 2rem; }
+  .cricket-status .computer-gesture {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+  .cricket-event {
+    font-family: 'Orbitron', monospace;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-top: 8px;
+  }
+  .cricket-event.out { color: var(--accent2); }
+  .cricket-event.run { color: var(--accent1); }
+  .cricket-event.six { color: var(--accent4); }
+
+  /* INNINGS TRACKER */
+  .innings-info {
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .innings-info span { font-family: 'Orbitron', monospace; font-size: 0.75rem; }
+  .innings-info .current { color: var(--accent1); }
+
+  /* CONTROLS */
+  .controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn-start, .btn-stop, .btn-reset {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: all 0.3s;
+    flex: 1;
+  }
+  .btn-start { background: var(--accent1); color: #000; }
+  .btn-start:hover { box-shadow: var(--glow1); }
+  .btn-start.cricket-btn { background: var(--accent2); color: #fff; }
+  .btn-start.cricket-btn:hover { box-shadow: var(--glow2); }
+  .btn-stop { background: var(--surface); color: var(--text-muted); border: 1px solid var(--border); }
+  .btn-reset { background: rgba(124,58,237,0.2); color: var(--accent3); border: 1px solid var(--accent3); }
+
+  /* CONFIDENCE BARS */
+  .conf-bars { margin-top: 4px; }
+  .conf-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 0.8rem;
+  }
+  .conf-row .conf-label { width: 80px; color: var(--text-muted); }
+  .conf-bar-bg {
+    flex: 1;
+    height: 6px;
+    background: var(--surface);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .conf-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.2s;
+    background: var(--accent1);
+  }
+  .conf-bar-fill.cricket { background: var(--accent2); }
+  .conf-pct { width: 36px; text-align: right; font-family: 'Orbitron', monospace; font-size: 0.7rem; color: var(--text-muted); }
+
+  /* STATUS BAR */
+  .status-bar {
+    text-align: center;
+    padding: 8px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    letter-spacing: 1px;
+    background: var(--surface);
+    color: var(--text-muted);
+    margin-top: 6px;
+  }
+  .status-bar.ready { color: var(--accent1); }
+  .status-bar.error { color: var(--accent2); }
+
+  /* INSTRUCTIONS */
+  .instructions {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-top: 4px;
+  }
+  .instructions h4 {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+  .instructions ul { list-style: none; }
+  .instructions li {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    padding: 3px 0;
+    display: flex;
+    gap: 8px;
+  }
+  .instructions li span:first-child { font-size: 1rem; }
+
+  /* PLACEHOLDER */
+  .no-model {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    letter-spacing: 1px;
+  }
+  .no-model .icon { font-size: 3rem; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>🎮 HAND GESTURE GAMES</h1>
+    <p>AI-Powered · Teachable Machine · Live Camera</p>
+  </header>
+
+  <!-- FILE:// WARNING BANNER -->
+  <div id="file-warning" style="display:none; background:rgba(255,0,110,0.12); border:1px solid #ff006e; border-radius:12px; padding:14px 20px; margin-bottom:20px; color:#ff006e; font-size:0.9rem; line-height:1.6; letter-spacing:0.5px;">
+    ⚠️ <strong>Camera may be blocked!</strong> You're opening this file directly (<code>file://</code>).<br>
+    Browsers block camera access for local files. To fix this:<br>
+    &nbsp;&nbsp;• <strong>VS Code:</strong> Right-click the file → <em>Open with Live Server</em><br>
+    &nbsp;&nbsp;• <strong>Python:</strong> Run <code>python -m http.server 8080</code> in the folder, then open <code>http://localhost:8080</code><br>
+    &nbsp;&nbsp;• <strong>Chrome:</strong> Launch with <code>--allow-file-access-from-files</code> flag
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('rps')">✊ Rock Paper Scissors</button>
+    <button class="tab-btn cricket" onclick="switchTab('cricket')">🏏 Hand Cricket</button>
+  </div>
+
+  <!-- ===== ROCK PAPER SCISSORS ===== -->
+  <div class="game-panel active" id="panel-rps">
+
+    <div class="model-setup">
+      <h3>🔗 Paste Your Teachable Machine Model URL</h3>
+      <div class="url-row">
+        <input class="url-input" id="rps-url" type="text"
+          placeholder="https://teachablemachine.withgoogle.com/models/XXXXXXXX/"
+          value="https://teachablemachine.withgoogle.com/models/wRpyNdFnZ/"/>
+        <button class="btn-load rps" onclick="loadRPSModel()">Load Model</button>
+      </div>
+      <div class="status-bar" id="rps-status">Paste your model URL and click Load</div>
+    </div>
+
+    <div class="game-layout">
+      <!-- Camera -->
+      <div class="camera-box">
+        <h3>📷 Live Camera Feed</h3>
+        <canvas id="rps-canvas" width="340" height="280"></canvas>
+        <div class="gesture-label rps" id="rps-gesture-label">—</div>
+      </div>
+
+      <!-- Right Panel -->
+      <div class="right-panel">
+        <div class="score-card">
+          <h3>📊 Scoreboard</h3>
+          <div class="rps-scores">
+            <div class="score-item win">
+              <div class="value" id="rps-win">0</div>
+              <div class="label">YOU WIN</div>
+            </div>
+            <div class="score-item draw">
+              <div class="value" id="rps-draw">0</div>
+              <div class="label">DRAW</div>
+            </div>
+            <div class="score-item lose">
+              <div class="value" id="rps-lose">0</div>
+              <div class="label">CPU WINS</div>
+            </div>
+          </div>
+
+          <div class="battle">
+            <div class="battle-side">
+              <div class="emoji" id="rps-you-emoji">🤔</div>
+              <div class="name">YOU</div>
+            </div>
+            <div class="battle-vs">VS</div>
+            <div class="battle-side">
+              <div class="emoji" id="rps-cpu-emoji">🤖</div>
+              <div class="name">CPU</div>
+            </div>
+          </div>
+
+          <div class="result-text waiting" id="rps-result">Show your hand gesture!</div>
+        </div>
+
+        <div class="score-card">
+          <h3>📈 Confidence</h3>
+          <div class="conf-bars" id="rps-conf-bars">
+            <div class="no-model"><div class="icon">🤖</div>Load model to see predictions</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn-start" onclick="startRPS()">▶ Start</button>
+          <button class="btn-stop" onclick="stopRPS()">⏹ Stop</button>
+          <button class="btn-reset" onclick="resetRPS()">↺ Reset</button>
+        </div>
+
+        <div class="instructions">
+          <h4>How to Play</h4>
+          <ul>
+            <li><span>1.</span><span>Paste your Teachable Machine URL & Load</span></li>
+            <li><span>2.</span><span>Click Start — allow camera access</span></li>
+            <li><span>✊</span><span>Rock beats Scissors</span></li>
+            <li><span>✋</span><span>Paper beats Rock</span></li>
+            <li><span>✌️</span><span>Scissors beats Paper</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== HAND CRICKET ===== -->
+  <div class="game-panel" id="panel-cricket">
+
+    <div class="model-setup">
+      <h3>🔗 Paste Your Hand Cricket Model URL</h3>
+      <div class="url-row">
+        <input class="url-input" id="cricket-url" type="text"
+          placeholder="https://teachablemachine.withgoogle.com/models/XXXXXXXX/"
+          value="https://teachablemachine.withgoogle.com/models/nKzFjg-ju/"/>
+        <button class="btn-load cricket" onclick="loadCricketModel()">Load Model</button>
+      </div>
+      <div class="status-bar" id="cricket-status">Paste your model URL and click Load</div>
+    </div>
+
+    <div class="game-layout">
+      <!-- Camera -->
+      <div class="camera-box">
+        <h3>📷 Live Camera Feed</h3>
+        <canvas id="cricket-canvas" width="340" height="280"></canvas>
+        <div class="gesture-label cricket" id="cricket-gesture-label">—</div>
+      </div>
+
+      <!-- Right Panel -->
+      <div class="right-panel">
+        <div class="score-card">
+          <h3>🏏 Cricket Scoreboard</h3>
+          <div class="innings-info">
+            <span>INNINGS</span>
+            <span class="current" id="cricket-innings">1st — You Batting</span>
+          </div>
+
+          <div class="cricket-scores" style="margin-top:12px;">
+            <div class="cricket-score-item runs">
+              <div class="value" id="cricket-runs">0</div>
+              <div class="label">YOUR RUNS</div>
+            </div>
+            <div class="cricket-score-item wickets">
+              <div class="value" id="cricket-wickets">0</div>
+              <div class="label">WICKETS</div>
+            </div>
+          </div>
+
+          <div class="cricket-status">
+            <div style="display:flex; justify-content:space-around; align-items:center;">
+              <div>
+                <div class="gesture-shown" id="cricket-you-gesture">🤔</div>
+                <div class="computer-gesture">YOU</div>
+              </div>
+              <div style="font-family:'Orbitron',monospace; color:var(--border); font-size:1.2rem;">VS</div>
+              <div>
+                <div class="gesture-shown" id="cricket-cpu-gesture">🤖</div>
+                <div class="computer-gesture">CPU</div>
+              </div>
+            </div>
+            <div class="cricket-event run" id="cricket-event">Show a gesture to play!</div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+            <div class="cricket-score-item">
+              <div class="value" style="color:var(--accent3); font-size:1.6rem;" id="cricket-cpu-runs">0</div>
+              <div class="label">CPU RUNS</div>
+            </div>
+            <div class="cricket-score-item">
+              <div class="value" style="color:var(--accent4); font-size:1.6rem;" id="cricket-target">—</div>
+              <div class="label">TARGET</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="score-card">
+          <h3>📈 Confidence</h3>
+          <div class="conf-bars" id="cricket-conf-bars">
+            <div class="no-model"><div class="icon">🏏</div>Load model to see predictions</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn-start cricket-btn" onclick="startCricket()">▶ Start</button>
+          <button class="btn-stop" onclick="stopCricket()">⏹ Stop</button>
+          <button class="btn-reset" onclick="resetCricket()">↺ New Game</button>
+        </div>
+
+        <div class="instructions">
+          <h4>How to Play</h4>
+          <ul>
+            <li><span>☝️</span><span>1 finger = 1 run</span></li>
+            <li><span>✌️</span><span>2 fingers = 2 runs</span></li>
+            <li><span>🤟</span><span>3 fingers = 3 runs</span></li>
+            <li><span>🖖</span><span>4 fingers = 4 runs</span></li>
+            <li><span>🖐️</span><span>Open hand = 6 runs</span></li>
+            <li><span>✊</span><span>Fist = OUT! (if CPU shows same)</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ========== TAB SWITCHING ==========
+// Show file:// warning if needed
+if (location.protocol === 'file:') {
+  document.getElementById('file-warning').style.display = 'block';
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.game-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+  const btns = document.querySelectorAll('.tab-btn');
+  if (tab === 'rps') btns[0].classList.add('active');
+  else btns[1].classList.add('active');
+}
+
+// ========== SHARED ==========
+let rpsModel = null, cricketModel = null;
+let rpsRunning = false, cricketRunning = false;
+let rpsVideo = null, cricketVideo = null;
+let rpsAnimFrame = null, cricketAnimFrame = null;
+
+const RPS_CHOICES = ['Rock','Paper','Scissors'];
+const RPS_EMOJIS = { 'Rock':'✊', 'Paper':'✋', 'Scissors':'✌️', 'Seacor':'✌️', 'SEACOR':'✌️', 'No Hand':'🖐️', 'NO HAND':'🖐️', 'Background':'🖐️' };
+
+// Dynamic class name mapping — detects model's actual class names at runtime
+let rpsClassMap = {}; // maps 'rock' -> actual class name from model
+
+function buildRPSClassMap(model) {
+  const labels = model.getClassLabels();
+  rpsClassMap = {};
+  labels.forEach(l => {
+    const lower = l.toLowerCase().replace(/\s+/g, '');
+    if (lower.includes('rock')) rpsClassMap['Rock'] = l;
+    else if (lower.includes('paper')) rpsClassMap['Paper'] = l;
+    else if (lower.includes('sciss') || lower.includes('seac')) rpsClassMap['Scissors'] = l;
+  });
+  console.log('RPS class map:', rpsClassMap);
+}
+
+function getRPSGesture(className) {
+  // Find which RPS gesture this class maps to
+  for (const [gesture, modelClass] of Object.entries(rpsClassMap)) {
+    if (modelClass === className) return gesture;
+  }
+  return null; // Background / No Hand / unknown
+}
+const CRICKET_EMOJIS = { 'One':'☝️','Two':'✌️','Three':'🤟','Four':'🖖','Six':'🖐️','Out':'✊','Background':'—' };
+
+// RPS game state
+let rpsWins=0, rpsLoses=0, rpsDraws=0;
+let rpsLastResult='', rpsLastGesture='', rpsThrottleCount=0;
+
+// Cricket game state
+let cricketRuns=0, cricketWickets=0, cricketCpuRuns=0;
+let cricketInnings=1, cricketTarget=null, cricketGameOver=false;
+let cricketThrottleCount=0;
+
+// ========== RPS MODEL LOAD ==========
+async function loadRPSModel() {
+  const url = document.getElementById('rps-url').value.trim();
+  if (!url || url.includes('PLACEHOLDER')) {
+    setStatus('rps-status', '⚠️ Please paste your actual Teachable Machine URL first!', 'error'); return;
+  }
+  setStatus('rps-status', '⏳ Loading model...', '');
+  try {
+    const modelURL = url.endsWith('/') ? url + 'model.json' : url + '/model.json';
+    const metadataURL = url.endsWith('/') ? url + 'metadata.json' : url + '/metadata.json';
+    rpsModel = await tmImage.load(modelURL, metadataURL);
+    const classes = rpsModel.getTotalClasses();
+    buildRPSClassMap(rpsModel);
+    setStatus('rps-status', `✅ Model loaded! ${classes} classes ready.`, 'ready');
+    buildConfBars('rps-conf-bars', rpsModel, 'rps');
+  } catch(e) {
+    setStatus('rps-status', '❌ Error loading model. Check URL.', 'error');
+    console.error(e);
+  }
+}
+
+// ========== CRICKET MODEL LOAD ==========
+async function loadCricketModel() {
+  const url = document.getElementById('cricket-url').value.trim();
+  if (!url || url.includes('PLACEHOLDER')) {
+    setStatus('cricket-status', '⚠️ Please paste your actual Teachable Machine URL first!', 'error'); return;
+  }
+  setStatus('cricket-status', '⏳ Loading model...', '');
+  try {
+    const modelURL = url.endsWith('/') ? url + 'model.json' : url + '/model.json';
+    const metadataURL = url.endsWith('/') ? url + 'metadata.json' : url + '/metadata.json';
+    cricketModel = await tmImage.load(modelURL, metadataURL);
+    const classes = cricketModel.getTotalClasses();
+    setStatus('cricket-status', `✅ Model loaded! ${classes} classes ready.`, 'ready');
+    buildConfBars('cricket-conf-bars', cricketModel, 'cricket');
+  } catch(e) {
+    setStatus('cricket-status', '❌ Error loading model. Check URL.', 'error');
+    console.error(e);
+  }
+}
+
+function setStatus(id, msg, cls) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'status-bar ' + cls;
+}
+
+function buildConfBars(containerId, model, type) {
+  const container = document.getElementById(containerId);
+  const labels = model.getClassLabels();
+  container.innerHTML = labels.map(l => `
+    <div class="conf-row">
+      <span class="conf-label">${l}</span>
+      <div class="conf-bar-bg"><div class="conf-bar-fill ${type}" id="bar-${type}-${l}" style="width:0%"></div></div>
+      <span class="conf-pct" id="pct-${type}-${l}">0%</span>
+    </div>
+  `).join('');
+}
+
+function updateConfBars(predictions, type) {
+  predictions.forEach(p => {
+    const bar = document.getElementById(`bar-${type}-${p.className}`);
+    const pct = document.getElementById(`pct-${type}-${p.className}`);
+    if (bar) bar.style.width = (p.probability * 100).toFixed(1) + '%';
+    if (pct) pct.textContent = (p.probability * 100).toFixed(0) + '%';
+  });
+}
+
+// ========== CAMERA SETUP ==========
+async function setupCamera(canvasId) {
+  // Check if getUserMedia is supported
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error('Camera API not supported in this browser or context. Please open this file using a local server (e.g. VS Code Live Server) or host it on HTTPS.');
+  }
+
+  const video = document.createElement('video');
+  video.autoplay = true;
+  video.playsInline = true;
+  video.muted = true;
+
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 340 }, height: { ideal: 280 }, facingMode: 'user' }
+    });
+  } catch (err) {
+    if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+      throw new Error('Camera permission denied. Please click "Allow" when your browser asks for camera access, then try again.');
+    } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+      throw new Error('No camera found on this device. Please connect a webcam and try again.');
+    } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+      throw new Error('Camera is already in use by another app. Please close other apps using the camera and try again.');
+    } else if (err.name === 'OverconstrainedError') {
+      // Retry with no constraints
+      stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    } else if (location.protocol === 'file:') {
+      throw new Error('Camera is blocked when opening as a local file (file://). Please serve this page via a local server or HTTPS. Try: right-click the file → Open with Live Server in VS Code.');
+    } else {
+      throw new Error('Camera error: ' + err.message);
+    }
+  }
+
+  video.srcObject = stream;
+  await new Promise((resolve, reject) => {
+    video.onloadedmetadata = resolve;
+    video.onerror = reject;
+  });
+  await video.play();
+  return video;
+}
+
+function showCameraError(statusId, startBtnSelector, message) {
+  setStatus(statusId, '❌ ' + message, 'error');
+  // Draw error message on canvas
+  const gameType = statusId.includes('rps') ? 'rps' : 'cricket';
+  const canvas = document.getElementById(gameType + '-canvas');
+  if (canvas) {
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#12121a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ff006e';
+    ctx.font = 'bold 14px Rajdhani, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('⚠️ Camera Error', canvas.width / 2, canvas.height / 2 - 30);
+    ctx.fillStyle = '#7070a0';
+    ctx.font = '12px Rajdhani, sans-serif';
+    // Word-wrap the message
+    const words = message.split(' ');
+    let line = '', y = canvas.height / 2;
+    for (const word of words) {
+      const test = line + word + ' ';
+      if (ctx.measureText(test).width > canvas.width - 20 && line) {
+        ctx.fillText(line.trim(), canvas.width / 2, y);
+        line = word + ' ';
+        y += 18;
+      } else { line = test; }
+    }
+    ctx.fillText(line.trim(), canvas.width / 2, y);
+  }
+}
+
+// ========== RPS GAME ==========
+async function startRPS() {
+  if (!rpsModel) { alert('Please load your model first!'); return; }
+  if (rpsRunning) return;
+  setStatus('rps-status', '🎥 Requesting camera access...', '');
+  try {
+    rpsVideo = await setupCamera('rps-canvas');
+    rpsRunning = true;
+    setStatus('rps-status', '✅ Camera active — show your hand!', 'ready');
+    loopRPS();
+  } catch (err) {
+    rpsRunning = false;
+    showCameraError('rps-status', '.btn-start', err.message);
+  }
+}
+
+async function loopRPS() {
+  if (!rpsRunning) return;
+  const canvas = document.getElementById('rps-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(rpsVideo, 0, 0, canvas.width, canvas.height);
+
+  const predictions = await rpsModel.predict(canvas);
+  updateConfBars(predictions, 'rps');
+
+  const top = predictions.reduce((a,b) => a.probability > b.probability ? a : b);
+  const mappedGesture = getRPSGesture(top.className);
+  const displayEmoji = RPS_EMOJIS[top.className] || (mappedGesture ? RPS_EMOJIS[mappedGesture] : '❓');
+  document.getElementById('rps-gesture-label').textContent = (mappedGesture || top.className) + ' ' + displayEmoji;
+
+  rpsThrottleCount++;
+  if (rpsThrottleCount >= 30) {
+    rpsThrottleCount = 0;
+    if (mappedGesture && top.probability > 0.6) {
+      playRPSRound(mappedGesture);
+    }
+  }
+
+  rpsAnimFrame = requestAnimationFrame(loopRPS);
+}
+
+function playRPSRound(playerGesture) {
+  const valid = ['Rock','Paper','Scissors'];
+  if (!valid.includes(playerGesture)) return;
+
+  const cpuGesture = valid[Math.floor(Math.random() * 3)];
+  const EMOJI = { 'Rock':'✊', 'Paper':'✋', 'Scissors':'✌️' };
+  document.getElementById('rps-you-emoji').textContent = EMOJI[playerGesture] || '?';
+  document.getElementById('rps-cpu-emoji').textContent = EMOJI[cpuGesture] || '?';
+
+  const resultEl = document.getElementById('rps-result');
+
+  if (playerGesture === cpuGesture) {
+    rpsDraws++;
+    resultEl.className = 'result-text draw';
+    resultEl.textContent = '🤝 DRAW!';
+  } else if (
+    (playerGesture==='Rock'    && cpuGesture==='Scissors') ||
+    (playerGesture==='Paper'   && cpuGesture==='Rock')     ||
+    (playerGesture==='Scissors'&& cpuGesture==='Paper')
+  ) {
+    rpsWins++;
+    resultEl.className = 'result-text win';
+    resultEl.textContent = '🎉 YOU WIN!';
+  } else {
+    rpsLoses++;
+    resultEl.className = 'result-text lose';
+    resultEl.textContent = '💀 CPU WINS!';
+  }
+
+  // Always update all three score counters
+  document.getElementById('rps-win').textContent  = rpsWins;
+  document.getElementById('rps-draw').textContent = rpsDraws;
+  document.getElementById('rps-lose').textContent = rpsLoses;
+}
+
+function stopRPS() {
+  rpsRunning = false;
+  if (rpsAnimFrame) cancelAnimationFrame(rpsAnimFrame);
+  if (rpsVideo) rpsVideo.srcObject?.getTracks().forEach(t => t.stop());
+}
+
+function resetRPS() {
+  stopRPS();
+  rpsWins=0; rpsLoses=0; rpsDraws=0;
+  document.getElementById('rps-win').textContent='0';
+  document.getElementById('rps-draw').textContent='0';
+  document.getElementById('rps-lose').textContent='0';
+  document.getElementById('rps-you-emoji').textContent='🤔';
+  document.getElementById('rps-cpu-emoji').textContent='🤖';
+  document.getElementById('rps-result').className='result-text waiting';
+  document.getElementById('rps-result').textContent='Show your hand gesture!';
+  document.getElementById('rps-gesture-label').textContent='—';
+  const canvas = document.getElementById('rps-canvas');
+  canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+}
+
+// ========== CRICKET GAME ==========
+async function startCricket() {
+  if (!cricketModel) { alert('Please load your cricket model first!'); return; }
+  if (cricketRunning) return;
+  setStatus('cricket-status', '🎥 Requesting camera access...', '');
+  try {
+    cricketVideo = await setupCamera('cricket-canvas');
+    cricketRunning = true;
+    setStatus('cricket-status', '✅ Camera active — show your hand!', 'ready');
+    loopCricket();
+  } catch (err) {
+    cricketRunning = false;
+    showCameraError('cricket-status', '.cricket-btn', err.message);
+  }
+}
+
+async function loopCricket() {
+  if (!cricketRunning) return;
+  const canvas = document.getElementById('cricket-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(cricketVideo, 0, 0, canvas.width, canvas.height);
+
+  const predictions = await cricketModel.predict(canvas);
+  updateConfBars(predictions, 'cricket');
+
+  const top = predictions.reduce((a,b) => a.probability > b.probability ? a : b);
+  document.getElementById('cricket-gesture-label').textContent = top.className + ' ' + (CRICKET_EMOJIS[top.className]||'');
+
+  cricketThrottleCount++;
+  if (cricketThrottleCount >= 35) {
+    cricketThrottleCount = 0; // always reset
+    if (top.className !== 'Background' && top.probability > 0.6 && !cricketGameOver) {
+      playCricketBall(top.className);
+    }
+  }
+
+  cricketAnimFrame = requestAnimationFrame(loopCricket);
+}
+
+const CRICKET_RUNS_MAP = { 'One':1, 'Two':2, 'Three':3, 'Four':4, 'Six':6, 'Out':0 };
+
+function playCricketBall(playerGesture) {
+  const validGestures = ['One','Two','Three','Four','Six','Out'];
+  if (!validGestures.includes(playerGesture)) return;
+
+  const cpuGestures = validGestures;
+  const cpuGesture = cpuGestures[Math.floor(Math.random() * cpuGestures.length)];
+
+  document.getElementById('cricket-you-gesture').textContent = CRICKET_EMOJIS[playerGesture]||'?';
+  document.getElementById('cricket-cpu-gesture').textContent = CRICKET_EMOJIS[cpuGesture]||'?';
+
+  if (cricketInnings === 1) {
+    // Player batting
+    if (playerGesture === cpuGesture) {
+      // OUT!
+      cricketWickets++;
+      document.getElementById('cricket-event').className = 'cricket-event out';
+      document.getElementById('cricket-event').textContent = '🔴 OUT! WICKET FALLS!';
+      document.getElementById('cricket-wickets').textContent = cricketWickets;
+      if (cricketWickets >= 3) {
+        // Switch innings
+        cricketTarget = cricketRuns + 1;
+        cricketInnings = 2;
+        document.getElementById('cricket-innings').textContent = '2nd — CPU Batting';
+        document.getElementById('cricket-target').textContent = cricketTarget;
+        document.getElementById('cricket-event').textContent = `🔄 CPU needs ${cricketTarget} runs!`;
+      }
+    } else {
+      const runs = CRICKET_RUNS_MAP[playerGesture] || 0;
+      cricketRuns += runs;
+      document.getElementById('cricket-runs').textContent = cricketRuns;
+      if (runs === 6) {
+        document.getElementById('cricket-event').className = 'cricket-event six';
+        document.getElementById('cricket-event').textContent = '🌟 SIX!!! ' + runs + ' RUNS!';
+      } else {
+        document.getElementById('cricket-event').className = 'cricket-event run';
+        document.getElementById('cricket-event').textContent = `✅ ${runs} RUN${runs>1?'S':''}!`;
+      }
+    }
+  } else {
+    // CPU batting (auto)
+    const cpuScore = CRICKET_RUNS_MAP[cpuGesture] || 0;
+    if (playerGesture === cpuGesture) {
+      document.getElementById('cricket-event').className = 'cricket-event out';
+      document.getElementById('cricket-event').textContent = '🔴 CPU OUT! You got a wicket!';
+      // Check if CPU is all out
+      checkCricketWinner();
+    } else {
+      cricketCpuRuns += cpuScore;
+      document.getElementById('cricket-cpu-runs').textContent = cricketCpuRuns;
+      document.getElementById('cricket-event').className = 'cricket-event run';
+      document.getElementById('cricket-event').textContent = `CPU scored ${cpuScore} run${cpuScore>1?'s':''}!`;
+      if (cricketCpuRuns >= cricketTarget) checkCricketWinner();
+    }
+  }
+}
+
+function checkCricketWinner() {
+  cricketGameOver = true;
+  let msg = '';
+  if (cricketInnings === 1) {
+    msg = cricketCpuRuns >= cricketTarget ? '🏆 CPU WINS!' : '🎉 YOU WIN!';
+  } else {
+    msg = cricketCpuRuns >= cricketTarget ? '🏆 CPU WINS!' : '🎉 YOU WIN!';
+  }
+  document.getElementById('cricket-event').textContent = msg + ' Game Over! Click New Game.';
+}
+
+function stopCricket() {
+  cricketRunning = false;
+  if (cricketAnimFrame) cancelAnimationFrame(cricketAnimFrame);
+  if (cricketVideo) cricketVideo.srcObject?.getTracks().forEach(t => t.stop());
+}
+
+function resetCricket() {
+  stopCricket();
+  cricketRuns=0; cricketWickets=0; cricketCpuRuns=0;
+  cricketInnings=1; cricketTarget=null; cricketGameOver=false;
+  document.getElementById('cricket-runs').textContent='0';
+  document.getElementById('cricket-wickets').textContent='0';
+  document.getElementById('cricket-cpu-runs').textContent='0';
+  document.getElementById('cricket-target').textContent='—';
+  document.getElementById('cricket-innings').textContent='1st — You Batting';
+  document.getElementById('cricket-you-gesture').textContent='🤔';
+  document.getElementById('cricket-cpu-gesture').textContent='🤖';
+  document.getElementById('cricket-event').className='cricket-event run';
+  document.getElementById('cricket-event').textContent='Show a gesture to play!';
+  document.getElementById('cricket-gesture-label').textContent='—';
+  const canvas = document.getElementById('cricket-canvas');
+  canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+}
+</script>
+</body>
+</html>
